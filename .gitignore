@@ -9,6 +9,7 @@ xcuserdata/
 
 # Build output
 build/
+windows/dist/
 *.app
 *.dmg
 *.zip

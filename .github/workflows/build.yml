@@ -3,12 +3,82 @@ name: Build
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
 
+permissions:
+  contents: write
+
+env:
+  ZIG_VERSION: 0.17.1
+  ZIG_SHA256: b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e
+
 jobs:
-  build:
+  macos:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build app bundle
         run: make app
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Zig
+        shell: pwsh
+        run: |
+          $name = "zig-x86_64-windows-$env:ZIG_VERSION"
+          $zip = "$env:RUNNER_TEMP\$name.zip"
+          Invoke-WebRequest "https://ziglang.org/download/$env:ZIG_VERSION/$name.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:ZIG_SHA256) { throw "Zig download does not match the expected SHA-256" }
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+          "$env:RUNNER_TEMP\$name" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Build
+        shell: cmd
+        run: windows\build.cmd
+
+      - name: Test
+        shell: pwsh
+        run: |
+          $test = Start-Process windows\dist\ClaudeBar.exe -ArgumentList "--test" -Wait -PassThru
+          if ($test.ExitCode -ne 0) { throw "self-test failed ($($test.ExitCode))" }
+          $icons = Start-Process windows\dist\ClaudeBar.exe -ArgumentList "--icons", "icons" -Wait -PassThru
+          $n = (Get-ChildItem icons -Filter *.png).Count
+          if ($icons.ExitCode -ne 0 -or $n -ne 56) { throw "expected 56 icons, got $n" }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ClaudeBar-windows
+          path: windows/dist/ClaudeBar.exe
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          if (-not (Select-String -Path windows\res\claudebar.rc -SimpleMatch "`"FileVersion`", `"$version`"" -Quiet)) {
+            throw "windows/res/claudebar.rc is not at version $version"
+          }
+          $lines = Get-Content CHANGELOG.md -Encoding utf8
+          $start = ($lines | Select-String -Pattern "^## \[$([regex]::Escape($version))\]" | Select-Object -First 1).LineNumber
+          if (-not $start) { throw "CHANGELOG.md has no section for $version" }
+          $rest = $lines[$start..($lines.Count - 1)]
+          $next = ($rest | Select-String -Pattern '^## \[|^\[.+\]: http' | Select-Object -First 1).LineNumber
+          $notes = if ($next) { $rest[0..($next - 2)] } else { $rest }
+          ($notes -join "`n").Trim() | Out-File -Encoding utf8 notes.md
+
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG windows\dist\ClaudeBar.exe --clobber
+            if ($LASTEXITCODE -ne 0) { throw "could not upload the release files" }
+            gh release edit $env:TAG --notes-file notes.md
+          } else {
+            gh release create $env:TAG windows\dist\ClaudeBar.exe --title $env:TAG --notes-file notes.md --verify-tag
+          }
+          if ($LASTEXITCODE -ne 0) { throw "could not publish the release" }
