@@ -117,10 +117,10 @@ This builds `ClaudeBar.app`, copies it to `/Applications` and opens it. To start
 > **Requirements:** Windows 10 or 11, 64-bit · [Claude Code](https://claude.com/claude-code) installed and logged in
 
 1. Download `ClaudeBar.exe` from the [latest release](https://github.com/MichelleBudri/my-claude-bar/releases/latest) and put it anywhere (for example `%LOCALAPPDATA%\Programs\ClaudeBar`).
-2. Open it. The session percentage shows up in the system tray, next to the clock. If you don't see it, click the <kbd>^</kbd> arrow and drag the icon onto the taskbar.
+2. Open it. The ClaudeBar icon shows up in the system tray, next to the clock: a ring around the Claude starburst that fills up as you use your 5-hour session, turning yellow above 50% and red above 80%. Hover over it to see the exact percentage. If you don't see it, click the <kbd>^</kbd> arrow and drag the icon onto the taskbar.
 3. Click the icon for the menu. Turn on **Start with Windows** to open it automatically.
 
-<p align="center"><img src="assets/windows-tray.png" width="620" alt="The tray icon on a dark and a light taskbar: the starburst while loading, then 42 in the default color, 67 in yellow and 93 in red"></p>
+<p align="center"><img src="assets/windows-tray.png" width="620" alt="The tray icon on a dark and a light taskbar: the starburst while loading, then the ring at 42% in the default color, 67% in yellow and 93% in red"></p>
 
 The menu follows the Windows language (English or Portuguese). The executable isn't code-signed, so the first time Windows SmartScreen may say it "protected your PC": click **More info → Run anyway**. It's built from this repository by the [build workflow](.github/workflows/build.yml).
 
@@ -253,7 +253,7 @@ windows/
 │   ├── main.cpp            # Tray icon, menu, refresh timer, start with Windows
 │   ├── usage.cpp           # Credentials file + WinHTTP request, reset times
 │   ├── json.cpp            # Small JSON parser
-│   ├── icon.cpp            # Tray icon drawing (Direct2D, DirectWrite)
+│   ├── icon.cpp            # Tray icon drawing (Direct2D)
 │   └── app.h               # Shared types
 ├── res/                    # App icon, manifest and version information
 ├── tools/                  # make_icon.py, tray_preview.py

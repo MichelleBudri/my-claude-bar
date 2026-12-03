@@ -67,65 +67,55 @@ void DrawStarburst(ID2D1RenderTarget* target, ID2D1Brush* brush, float size) {
     }
 }
 
-// Draws the number as large as it fits, with the digits optically centered.
-void DrawNumber(ID2D1RenderTarget* target, ID2D1Brush* brush, int percent, float size) {
-    std::wstring text = std::to_wstring(percent);
-    IDWriteFontCollection* fonts = nullptr;
-    IDWriteFontFamily* family = nullptr;
-    IDWriteFont* font = nullptr;
-    DWRITE_FONT_METRICS metrics{};
-    float capRatio = 0.7f;
-    UINT32 index = 0;
-    BOOL exists = FALSE;
-    if (SUCCEEDED(g_dwrite->GetSystemFontCollection(&fonts)) && SUCCEEDED(fonts->FindFamilyName(L"Segoe UI", &index, &exists)) &&
-        exists && SUCCEEDED(fonts->GetFontFamily(index, &family)) &&
-        SUCCEEDED(family->GetFirstMatchingFont(DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, &font))) {
-        font->GetMetrics(&metrics);
-        if (metrics.designUnitsPerEm) capRatio = static_cast<float>(metrics.capHeight) / metrics.designUnitsPerEm;
-    }
-    Release(font);
-    Release(family);
-    Release(fonts);
+// A ring that fills clockwise from 12 o'clock as usage grows, over a faint full track,
+// with the starburst in the middle.
+void DrawRing(ID2D1RenderTarget* target, int percent, float size, bool lightTaskbar) {
+    const float stroke = std::max(1.5f, size * 0.12f);
+    const float radius = size / 2 - stroke / 2 - size / 64;
+    const D2D1_POINT_2F center = D2D1::Point2F(size / 2, size / 2);
+    const float fraction = std::clamp(percent, 0, 100) / 100.0f;
 
-    float fontSize = size * (text.size() >= 3 ? 0.62f : 0.86f);
-    for (int attempt = 0; attempt < 12; attempt++) {
-        IDWriteTextFormat* format = nullptr;
-        IDWriteTextLayout* layout = nullptr;
-        if (FAILED(g_dwrite->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_STYLE_NORMAL,
-                                              DWRITE_FONT_STRETCH_NORMAL, fontSize, L"en-us", &format)))
-            return;
-        format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-        format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-        if (FAILED(g_dwrite->CreateTextLayout(text.c_str(), static_cast<UINT32>(text.size()), format, size * 2, size * 2, &layout))) {
-            Release(format);
-            return;
+    ID2D1SolidColorBrush* track = nullptr;
+    target->CreateSolidColorBrush(lightTaskbar ? Rgb(0x000000, 0.16f) : Rgb(0xFFFFFF, 0.24f), &track);
+    if (track) target->DrawEllipse(D2D1::Ellipse(center, radius, radius), track, stroke);
+    Release(track);
+
+    ID2D1SolidColorBrush* fill = nullptr;
+    target->CreateSolidColorBrush(Rgb(LevelColor(LevelFor(percent), lightTaskbar)), &fill);
+    if (fill && fraction >= 1.0f) {
+        target->DrawEllipse(D2D1::Ellipse(center, radius, radius), fill, stroke);
+    } else if (fill && fraction > 0.0f) {
+        ID2D1StrokeStyle* round = nullptr;
+        g_d2d->CreateStrokeStyle(D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND), nullptr, 0, &round);
+        ID2D1PathGeometry* path = nullptr;
+        ID2D1GeometrySink* sink = nullptr;
+        if (SUCCEEDED(g_d2d->CreatePathGeometry(&path)) && SUCCEEDED(path->Open(&sink))) {
+            const float angle = 2 * 3.14159265f * fraction;
+            sink->BeginFigure(D2D1::Point2F(center.x, center.y - radius), D2D1_FIGURE_BEGIN_HOLLOW);
+            sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(center.x + radius * std::sin(angle), center.y - radius * std::cos(angle)),
+                                          D2D1::SizeF(radius, radius), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE,
+                                          fraction > 0.5f ? D2D1_ARC_SIZE_LARGE : D2D1_ARC_SIZE_SMALL));
+            sink->EndFigure(D2D1_FIGURE_END_OPEN);
+            sink->Close();
+            target->DrawGeometry(path, fill, stroke, round);
         }
-        // Tighter letter spacing keeps two digits big in a 16 px icon.
-        DWRITE_TEXT_RANGE all{0, static_cast<UINT32>(text.size())};
-        IDWriteTextLayout1* layout1 = nullptr;
-        if (SUCCEEDED(layout->QueryInterface(__uuidof(IDWriteTextLayout1), reinterpret_cast<void**>(&layout1)))) {
-            layout1->SetCharacterSpacing(-fontSize * 0.04f, 0, 0, all);
-            Release(layout1);
-        }
-        DWRITE_OVERHANG_METRICS ink{};
-        layout->GetOverhangMetrics(&ink);
-        float inkWidth = size * 2 + ink.left + ink.right;
-        if (inkWidth <= size * 1.02f || attempt == 11) {
-            DWRITE_LINE_METRICS line{};
-            UINT32 lines = 0;
-            layout->GetLineMetrics(&line, 1, &lines);
-            float cap = capRatio * fontSize;
-            float top = (size + cap) / 2 - line.baseline;
-            float left = -size / 2 + (ink.left - ink.right) / 2;
-            target->DrawTextLayout(D2D1::Point2F(left, top), layout, brush, D2D1_DRAW_TEXT_OPTIONS_NONE);
-            Release(layout);
-            Release(format);
-            return;
-        }
-        fontSize *= 0.92f;
-        Release(layout);
-        Release(format);
+        Release(sink);
+        Release(path);
+        Release(round);
     }
+    Release(fill);
+
+    // The starburst, scaled down to sit inside the ring.
+    ID2D1SolidColorBrush* orange = nullptr;
+    target->CreateSolidColorBrush(Rgb(kOrange), &orange);
+    if (orange) {
+        const float inner = size - 2 * stroke - size * 0.2f;
+        const float scale = inner / size;
+        target->SetTransform(D2D1::Matrix3x2F::Scale(scale, scale, center));
+        DrawStarburst(target, orange, size);
+        target->SetTransform(D2D1::Matrix3x2F::Identity());
+    }
+    Release(orange);
 }
 
 template <typename Draw>
@@ -209,8 +199,7 @@ std::vector<uint32_t> RenderIcon(const IconState& state, int size, bool lightTas
     return Render(size, [&](ID2D1RenderTarget* target, float s) {
         ID2D1SolidColorBrush* brush = nullptr;
         if (state.kind == IconState::Value) {
-            target->CreateSolidColorBrush(Rgb(LevelColor(LevelFor(state.percent), lightTaskbar)), &brush);
-            if (brush) DrawNumber(target, brush, state.percent, s);
+            DrawRing(target, state.percent, s, lightTaskbar);
         } else {
             target->CreateSolidColorBrush(Rgb(kOrange), &brush);
             if (brush) DrawStarburst(target, brush, s);

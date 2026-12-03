@@ -7,8 +7,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- Windows version: the session percentage in the system tray, drawn to match the
-  taskbar (light or dark) and turning yellow above 50% and red above 80%.
+- Windows version: the session usage in the system tray, as a ring around the Claude
+  starburst that fills up clockwise, drawn to match the taskbar (light or dark) and
+  turning yellow above 50% and red above 80%. The tooltip shows the exact percentage.
 - Windows menu with session (5h) and weekly (7 days) usage, reset times, last update,
   **Refresh now**, **Start with Windows** and **About**, in English or Portuguese
   following the Windows language.

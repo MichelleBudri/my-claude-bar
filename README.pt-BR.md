@@ -114,10 +114,10 @@ O comando compila o `ClaudeBar.app`, copia para `/Applications` e abre o app. Pa
 > **Requisitos:** Windows 10 ou 11, 64 bits · [Claude Code](https://claude.com/claude-code) instalado e com login feito
 
 1. Baixe o `ClaudeBar.exe` na [versão mais recente](https://github.com/MichelleBudri/my-claude-bar/releases/latest) e coloque em qualquer pasta (por exemplo `%LOCALAPPDATA%\Programs\ClaudeBar`).
-2. Abra. A porcentagem da sessão aparece na bandeja do sistema, perto do relógio. Se não aparecer, clique na setinha <kbd>^</kbd> e arraste o ícone para a barra de tarefas.
+2. Abra. O ícone do ClaudeBar aparece na bandeja do sistema, perto do relógio: um anel em volta da estrelinha do Claude que vai se fechando conforme você usa a sessão de 5 horas, e fica amarelo acima de 50% e vermelho acima de 80%. Passe o mouse em cima para ver a porcentagem exata. Se não aparecer, clique na setinha <kbd>^</kbd> e arraste o ícone para a barra de tarefas.
 3. Clique no ícone para ver o menu. Ative **Iniciar com o Windows** para ele abrir sozinho.
 
-<p align="center"><img src="assets/windows-tray.png" width="620" alt="O ícone na bandeja com a barra de tarefas escura e clara: o ícone de carregando, depois 42 na cor padrão, 67 em amarelo e 93 em vermelho"></p>
+<p align="center"><img src="assets/windows-tray.png" width="620" alt="O ícone na bandeja com a barra de tarefas escura e clara: o ícone de carregando, depois o anel em 42% na cor padrão, 67% em amarelo e 93% em vermelho"></p>
 
 O menu segue o idioma do Windows (português ou inglês). O executável não tem assinatura digital, então na primeira vez o Windows SmartScreen pode dizer que "protegeu o computador": clique em **Mais informações → Executar assim mesmo**. Ele é compilado a partir deste repositório pelo [workflow de build](.github/workflows/build.yml).
 
@@ -250,7 +250,7 @@ windows/
 │   ├── main.cpp            # Ícone na bandeja, menu, atualização, iniciar com o Windows
 │   ├── usage.cpp           # Arquivo de credenciais + requisição WinHTTP, horários de renovação
 │   ├── json.cpp            # Leitor de JSON pequeno
-│   ├── icon.cpp            # Desenho do ícone da bandeja (Direct2D, DirectWrite)
+│   ├── icon.cpp            # Desenho do ícone da bandeja (Direct2D)
 │   └── app.h               # Tipos compartilhados
 ├── res/                    # Ícone do app, manifesto e informações de versão
 ├── tools/                  # make_icon.py, tray_preview.py
